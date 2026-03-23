@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PieChart } from 'react-native-gifted-charts';
 import { apiGet, apiDelete } from '../../utils/api';
-import { useAuth } from '../../contexts/AuthContext';
 
 interface Stats {
   total_spent: number;
@@ -43,7 +42,6 @@ const COLORS = [
 ];
 
 export default function ReportsScreen() {
-  const { isAuthenticated } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('$');
@@ -56,7 +54,6 @@ export default function ReportsScreen() {
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       setLoading(true);
       const [statsData, expensesData, settingsData] = await Promise.all([
@@ -72,7 +69,7 @@ export default function ReportsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     loadData();

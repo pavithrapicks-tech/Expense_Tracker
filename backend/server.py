@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
-import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -33,21 +32,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Default user ID for non-authenticated app
+DEFAULT_USER_ID = "default_user"
+
 # ========== MODELS ==========
-
-class User(BaseModel):
-    user_id: str
-    email: str
-    name: str
-    picture: Optional[str] = None
-    google_sub: Optional[str] = None
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class UserResponse(BaseModel):
-    user_id: str
-    email: str
-    name: str
-    picture: Optional[str] = None
 
 class ExpenseCreate(BaseModel):
     date: datetime
@@ -89,167 +77,10 @@ class Settings(BaseModel):
 class SettingsUpdate(BaseModel):
     currency_symbol: str
 
-# ========== AUTH HELPERS ==========
-
-async def get_current_user(request: Request) -> User:
-    """Extract and validate user from session token"""
-    # Try cookie first
-    session_token = request.cookies.get("session_token")
-    
-    # Then try Authorization header
-    if not session_token:
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            session_token = auth_header.split(" ")[1]
-    
-    if not session_token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    
-    # Find session
-    session_doc = await db.user_sessions.find_one(
-        {"session_token": session_token},
-        {"_id": 0}
-    )
-    
-    if not session_doc:
-        raise HTTPException(status_code=401, detail="Invalid session")
-    
-    # Check expiry
-    expires_at = session_doc.get("expires_at")
-    if isinstance(expires_at, str):
-        expires_at = datetime.fromisoformat(expires_at)
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    
-    if expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status_code=401, detail="Session expired")
-    
-    # Get user
-    user_doc = await db.users.find_one(
-        {"user_id": session_doc["user_id"]},
-        {"_id": 0}
-    )
-    
-    if not user_doc:
-        raise HTTPException(status_code=401, detail="User not found")
-    
-    return User(**user_doc)
-
-# ========== AUTH ENDPOINTS ==========
-
-@api_router.post("/auth/session")
-async def exchange_session(request: Request, response: Response):
-    """Exchange session_id for session_token"""
-    try:
-        body = await request.json()
-        session_id = body.get("session_id")
-        
-        if not session_id:
-            raise HTTPException(status_code=400, detail="session_id required")
-        
-        # Call Emergent Auth to get user data
-        async with httpx.AsyncClient() as http_client:
-            auth_response = await http_client.get(
-                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": session_id}
-            )
-        
-        if auth_response.status_code != 200:
-            raise HTTPException(status_code=401, detail="Invalid session_id")
-        
-        auth_data = auth_response.json()
-        email = auth_data.get("email")
-        name = auth_data.get("name")
-        picture = auth_data.get("picture")
-        google_sub = auth_data.get("id")
-        session_token = auth_data.get("session_token")
-        
-        # Find or create user
-        existing_user = await db.users.find_one({"email": email}, {"_id": 0})
-        
-        if existing_user:
-            user_id = existing_user["user_id"]
-            # Update user info if changed
-            await db.users.update_one(
-                {"user_id": user_id},
-                {"$set": {"name": name, "picture": picture}}
-            )
-        else:
-            user_id = f"user_{uuid.uuid4().hex[:12]}"
-            await db.users.insert_one({
-                "user_id": user_id,
-                "email": email,
-                "name": name,
-                "picture": picture,
-                "google_sub": google_sub,
-                "created_at": datetime.now(timezone.utc)
-            })
-        
-        # Create session
-        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-        await db.user_sessions.delete_many({"user_id": user_id})  # Remove old sessions
-        await db.user_sessions.insert_one({
-            "user_id": user_id,
-            "session_token": session_token,
-            "expires_at": expires_at,
-            "created_at": datetime.now(timezone.utc)
-        })
-        
-        # Set cookie
-        response.set_cookie(
-            key="session_token",
-            value=session_token,
-            httponly=True,
-            secure=True,
-            samesite="none",
-            path="/",
-            max_age=7 * 24 * 60 * 60  # 7 days
-        )
-        
-        return {
-            "user_id": user_id,
-            "email": email,
-            "name": name,
-            "picture": picture
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Auth session error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@api_router.get("/auth/me", response_model=UserResponse)
-async def get_current_user_info(request: Request):
-    """Get current authenticated user"""
-    user = await get_current_user(request)
-    return UserResponse(
-        user_id=user.user_id,
-        email=user.email,
-        name=user.name,
-        picture=user.picture
-    )
-
-@api_router.post("/auth/logout")
-async def logout(request: Request, response: Response):
-    """Logout user"""
-    session_token = request.cookies.get("session_token")
-    if session_token:
-        await db.user_sessions.delete_many({"session_token": session_token})
-    
-    response.delete_cookie(
-        key="session_token",
-        path="/",
-        secure=True,
-        samesite="none"
-    )
-    return {"message": "Logged out successfully"}
-
 # ========== EXPENSES ENDPOINTS ==========
 
 @api_router.get("/expenses")
 async def get_expenses(
-    request: Request,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     category: Optional[str] = None,
@@ -258,9 +89,7 @@ async def get_expenses(
     skip: int = 0
 ):
     """Get expenses with optional filters"""
-    user = await get_current_user(request)
-    
-    query = {"user_id": user.user_id}
+    query = {"user_id": DEFAULT_USER_ID}
     
     if start_date:
         query["date"] = {"$gte": datetime.fromisoformat(start_date.replace('Z', '+00:00'))}
@@ -293,17 +122,15 @@ async def get_expenses(
     return expenses
 
 @api_router.get("/expenses/today-total")
-async def get_today_total(request: Request):
+async def get_today_total():
     """Get today's total spending"""
-    user = await get_current_user(request)
-    
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start + timedelta(days=1)
     
     pipeline = [
         {
             "$match": {
-                "user_id": user.user_id,
+                "user_id": DEFAULT_USER_ID,
                 "date": {"$gte": today_start, "$lt": today_end}
             }
         },
@@ -320,23 +147,19 @@ async def get_today_total(request: Request):
     return {"total": total}
 
 @api_router.get("/expenses/recent")
-async def get_recent_expenses(request: Request, limit: int = 5):
+async def get_recent_expenses(limit: int = 5):
     """Get recent expenses"""
-    user = await get_current_user(request)
-    
     expenses = await db.expenses.find(
-        {"user_id": user.user_id},
+        {"user_id": DEFAULT_USER_ID},
         {"_id": 0}
     ).sort("date", -1).limit(limit).to_list(limit)
     
     return expenses
 
 @api_router.get("/expenses/stats")
-async def get_expense_stats(request: Request, start_date: Optional[str] = None, end_date: Optional[str] = None):
+async def get_expense_stats(start_date: Optional[str] = None, end_date: Optional[str] = None):
     """Get expense statistics"""
-    user = await get_current_user(request)
-    
-    query = {"user_id": user.user_id}
+    query = {"user_id": DEFAULT_USER_ID}
     
     # Default to current month if no dates provided
     if not start_date and not end_date:
@@ -409,13 +232,11 @@ async def get_expense_stats(request: Request, start_date: Optional[str] = None, 
     }
 
 @api_router.get("/expenses/profile-stats")
-async def get_profile_stats(request: Request):
+async def get_profile_stats():
     """Get all-time profile statistics"""
-    user = await get_current_user(request)
-    
     # Total expenses and amount
     total_pipeline = [
-        {"$match": {"user_id": user.user_id}},
+        {"$match": {"user_id": DEFAULT_USER_ID}},
         {"$group": {"_id": None, "total": {"$sum": "$amount"}, "count": {"$sum": 1}}}
     ]
     total_result = await db.expenses.aggregate(total_pipeline).to_list(1)
@@ -424,7 +245,7 @@ async def get_profile_stats(request: Request):
     
     # Most used category
     category_pipeline = [
-        {"$match": {"user_id": user.user_id}},
+        {"$match": {"user_id": DEFAULT_USER_ID}},
         {"$group": {"_id": "$category", "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
         {"$limit": 1}
@@ -434,7 +255,7 @@ async def get_profile_stats(request: Request):
     
     # Most frequent spent_on
     spenton_pipeline = [
-        {"$match": {"user_id": user.user_id}},
+        {"$match": {"user_id": DEFAULT_USER_ID}},
         {"$group": {"_id": "$spent_on", "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
         {"$limit": 1}
@@ -450,14 +271,12 @@ async def get_profile_stats(request: Request):
     }
 
 @api_router.post("/expenses")
-async def create_expense(request: Request, expense: ExpenseCreate):
+async def create_expense(expense: ExpenseCreate):
     """Create a new expense"""
-    user = await get_current_user(request)
-    
     expense_id = f"exp_{uuid.uuid4().hex[:12]}"
     expense_doc = {
         "expense_id": expense_id,
-        "user_id": user.user_id,
+        "user_id": DEFAULT_USER_ID,
         "date": expense.date,
         "amount": expense.amount,
         "category": expense.category,
@@ -484,23 +303,13 @@ async def create_expense(request: Request, expense: ExpenseCreate):
             "name": expense.spent_on
         })
     
-    # Return expense data without MongoDB _id
-    return {
-        "expense_id": expense_id,
-        "user_id": user.user_id,
-        "date": expense.date,
-        "amount": expense.amount,
-        "category": expense.category,
-        "spent_on": expense.spent_on,
-        "notes": expense.notes or "",
-        "created_at": expense_doc["created_at"]
-    }
+    # Return without _id
+    expense_doc.pop("_id", None)
+    return {"expense_id": expense_id, **expense_doc}
 
 @api_router.post("/expenses/batch")
-async def create_expenses_batch(request: Request, batch: ExpenseBatchCreate):
+async def create_expenses_batch(batch: ExpenseBatchCreate):
     """Create multiple expenses (for XLSX import)"""
-    user = await get_current_user(request)
-    
     expenses_to_insert = []
     new_categories = set()
     new_spentons = set()
@@ -509,7 +318,7 @@ async def create_expenses_batch(request: Request, batch: ExpenseBatchCreate):
         expense_id = f"exp_{uuid.uuid4().hex[:12]}"
         expenses_to_insert.append({
             "expense_id": expense_id,
-            "user_id": user.user_id,
+            "user_id": DEFAULT_USER_ID,
             "date": exp.date,
             "amount": exp.amount,
             "category": exp.category,
@@ -544,13 +353,11 @@ async def create_expenses_batch(request: Request, batch: ExpenseBatchCreate):
     return {"imported": len(expenses_to_insert)}
 
 @api_router.delete("/expenses/{expense_id}")
-async def delete_expense(request: Request, expense_id: str):
+async def delete_expense(expense_id: str):
     """Delete an expense"""
-    user = await get_current_user(request)
-    
     result = await db.expenses.delete_one({
         "expense_id": expense_id,
-        "user_id": user.user_id
+        "user_id": DEFAULT_USER_ID
     })
     
     if result.deleted_count == 0:
@@ -663,10 +470,9 @@ async def update_settings(settings: SettingsUpdate):
 # ========== CLEAR DATA ENDPOINT ==========
 
 @api_router.delete("/expenses/clear-all")
-async def clear_all_expenses(request: Request):
-    """Clear all expenses for the current user"""
-    user = await get_current_user(request)
-    result = await db.expenses.delete_many({"user_id": user.user_id})
+async def clear_all_expenses():
+    """Clear all expenses"""
+    result = await db.expenses.delete_many({"user_id": DEFAULT_USER_ID})
     return {"deleted": result.deleted_count}
 
 # ========== ROOT ENDPOINT ==========

@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { apiGet, apiPost, apiPut, apiDelete } from '../../utils/api';
-import { useAuth } from '../../contexts/AuthContext';
 
 interface Category {
   category_id: string;
@@ -28,7 +27,6 @@ interface SpentOn {
 }
 
 export default function SettingsScreen() {
-  const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [spentOns, setSpentOns] = useState<SpentOn[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('$');
@@ -52,7 +50,6 @@ export default function SettingsScreen() {
   const [clearing, setClearing] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       const [categoriesData, spentOnData, settingsData] = await Promise.all([
         apiGet('/categories'),
@@ -67,7 +64,7 @@ export default function SettingsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -298,9 +295,9 @@ export default function SettingsScreen() {
             <Text style={styles.sectionTitle}>Danger Zone</Text>
             <TouchableOpacity style={styles.dangerButton} onPress={handleClearData}>
               <Ionicons name="warning" size={20} color="#ef4444" />
-              <Text style={styles.dangerButtonText}>Clear All My Expenses</Text>
+              <Text style={styles.dangerButtonText}>Clear All Expenses</Text>
             </TouchableOpacity>
-            <Text style={styles.hint}>This will permanently delete all your expense records.</Text>
+            <Text style={styles.hint}>This will permanently delete all expense records.</Text>
           </View>
 
           <View style={{ height: 100 }} />
@@ -399,8 +396,8 @@ export default function SettingsScreen() {
             </Text>
             <Text style={styles.modalText}>
               {clearConfirmStep === 1
-                ? 'This will permanently delete all your expenses.'
-                : 'This action CANNOT be undone. All your data will be lost forever.'}
+                ? 'This will permanently delete all expenses.'
+                : 'This action CANNOT be undone. All data will be lost forever.'}
             </Text>
             <View style={styles.modalButtons}>
               <TouchableOpacity

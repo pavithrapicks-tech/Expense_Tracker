@@ -17,7 +17,6 @@ import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import * as XLSX from 'xlsx';
 import { apiGet } from '../../utils/api';
-import { useAuth } from '../../contexts/AuthContext';
 
 interface Expense {
   expense_id: string;
@@ -44,7 +43,6 @@ const COLORS = [
 ];
 
 export default function SearchScreen() {
-  const { isAuthenticated } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [spentOns, setSpentOns] = useState<SpentOn[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('$');
@@ -67,7 +65,6 @@ export default function SearchScreen() {
   const pageSize = 20;
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       const [categoriesData, spentOnData, settingsData] = await Promise.all([
         apiGet('/categories'),
@@ -82,7 +79,7 @@ export default function SearchScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     loadData();

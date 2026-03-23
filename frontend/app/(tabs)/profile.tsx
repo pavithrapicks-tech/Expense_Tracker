@@ -4,14 +4,10 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useAuth } from '../../contexts/AuthContext';
 import { apiGet } from '../../utils/api';
 
 interface ProfileStats {
@@ -22,15 +18,11 @@ interface ProfileStats {
 }
 
 export default function ProfileScreen() {
-  const router = useRouter();
-  const { user, logout, isAuthenticated } = useAuth();
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState('$');
   const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       const [statsData, settingsData] = await Promise.all([
         apiGet('/expenses/profile-stats'),
@@ -43,23 +35,11 @@ export default function ProfileScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  const handleLogout = async () => {
-    try {
-      setLoggingOut(true);
-      await logout();
-      router.replace('/');
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -79,21 +59,17 @@ export default function ProfileScreen() {
         {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
-            {user?.picture ? (
-              <Image source={{ uri: user.picture }} style={styles.avatar} />
-            ) : (
-              <View style={styles.avatarPlaceholder}>
-                <Ionicons name="person" size={40} color="#6366f1" />
-              </View>
-            )}
+            <View style={styles.avatarPlaceholder}>
+              <Ionicons name="wallet" size={48} color="#6366f1" />
+            </View>
           </View>
-          <Text style={styles.userName}>{user?.name || 'User'}</Text>
-          <Text style={styles.userEmail}>{user?.email || ''}</Text>
+          <Text style={styles.userName}>DailySpend</Text>
+          <Text style={styles.userSubtitle}>Expense Tracker</Text>
         </View>
 
         {/* Stats Section */}
         <View style={styles.statsSection}>
-          <Text style={styles.sectionTitle}>Personal Stats</Text>
+          <Text style={styles.sectionTitle}>Your Statistics</Text>
           
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
@@ -128,44 +104,28 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Account Section */}
-        <View style={styles.accountSection}>
-          <Text style={styles.sectionTitle}>Account</Text>
+        {/* App Info Section */}
+        <View style={styles.infoSection}>
+          <Text style={styles.sectionTitle}>About</Text>
           
-          <View style={styles.accountInfo}>
-            <View style={styles.accountRow}>
-              <Ionicons name="person-circle" size={24} color="#6b7280" />
-              <View style={styles.accountRowContent}>
-                <Text style={styles.accountLabel}>User ID</Text>
-                <Text style={styles.accountValue}>{user?.user_id || 'N/A'}</Text>
+          <View style={styles.infoCard}>
+            <View style={styles.infoRow}>
+              <Ionicons name="information-circle" size={24} color="#6b7280" />
+              <View style={styles.infoRowContent}>
+                <Text style={styles.infoLabel}>App Version</Text>
+                <Text style={styles.infoValue}>1.0.0</Text>
               </View>
             </View>
             
-            <View style={styles.accountRow}>
-              <Ionicons name="mail" size={24} color="#6b7280" />
-              <View style={styles.accountRowContent}>
-                <Text style={styles.accountLabel}>Email</Text>
-                <Text style={styles.accountValue}>{user?.email || 'N/A'}</Text>
+            <View style={styles.infoRow}>
+              <Ionicons name="code-slash" size={24} color="#6b7280" />
+              <View style={styles.infoRowContent}>
+                <Text style={styles.infoLabel}>Built With</Text>
+                <Text style={styles.infoValue}>Expo + FastAPI</Text>
               </View>
             </View>
           </View>
         </View>
-
-        {/* Sign Out Button */}
-        <TouchableOpacity
-          style={[styles.logoutButton, loggingOut && styles.disabledButton]}
-          onPress={handleLogout}
-          disabled={loggingOut}
-        >
-          {loggingOut ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="log-out" size={24} color="#fff" />
-              <Text style={styles.logoutButtonText}>Sign Out</Text>
-            </>
-          )}
-        </TouchableOpacity>
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -204,13 +164,6 @@ const styles = StyleSheet.create({
   avatarContainer: {
     marginBottom: 16,
   },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 3,
-    borderColor: '#6366f1',
-  },
   avatarPlaceholder: {
     width: 100,
     height: 100,
@@ -227,7 +180,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginBottom: 4,
   },
-  userEmail: {
+  userSubtitle: {
     fontSize: 14,
     color: '#6b7280',
   },
@@ -266,49 +219,32 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     textAlign: 'center',
   },
-  accountSection: {
+  infoSection: {
     marginBottom: 24,
   },
-  accountInfo: {
+  infoCard: {
     backgroundColor: '#1a1a1a',
     borderRadius: 16,
     padding: 16,
   },
-  accountRow: {
+  infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#2a2a2a',
   },
-  accountRowContent: {
+  infoRowContent: {
     marginLeft: 12,
     flex: 1,
   },
-  accountLabel: {
+  infoLabel: {
     fontSize: 12,
     color: '#6b7280',
     marginBottom: 2,
   },
-  accountValue: {
+  infoValue: {
     fontSize: 14,
     color: '#fff',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#ef4444',
-    padding: 16,
-    borderRadius: 12,
-  },
-  logoutButtonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  disabledButton: {
-    opacity: 0.6,
   },
 });

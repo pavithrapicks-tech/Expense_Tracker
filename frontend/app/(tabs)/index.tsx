@@ -18,7 +18,6 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { apiGet, apiPost } from '../../utils/api';
-import { useAuth } from '../../contexts/AuthContext';
 import * as XLSX from 'xlsx';
 
 interface Expense {
@@ -41,7 +40,6 @@ interface SpentOn {
 }
 
 export default function AddExpenseScreen() {
-  const { isAuthenticated } = useAuth();
   const [todayTotal, setTodayTotal] = useState(0);
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -66,7 +64,6 @@ export default function AddExpenseScreen() {
   const [importResult, setImportResult] = useState<{ imported: number; skipped: number } | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!isAuthenticated) return;
     try {
       setLoading(true);
       const [todayData, recentData, categoriesData, spentOnData, settingsData] = await Promise.all([
@@ -86,7 +83,7 @@ export default function AddExpenseScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, []);
 
   useEffect(() => {
     loadData();
