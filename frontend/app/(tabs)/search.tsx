@@ -18,6 +18,7 @@ import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import * as XLSX from 'xlsx';
 import { apiGet } from '../../utils/api';
+import CalendarPicker from '../../components/CalendarPicker';
 
 interface Expense {
   expense_id: string;
@@ -222,15 +223,11 @@ export default function SearchScreen() {
     );
   };
 
-  const handleStartDateChange = (days: number) => {
-    const newDate = new Date(startDate);
-    newDate.setDate(newDate.getDate() + days);
+  const handleStartDateChange = (newDate: Date) => {
     setStartDate(newDate);
   };
 
-  const handleEndDateChange = (days: number) => {
-    const newDate = new Date(endDate);
-    newDate.setDate(newDate.getDate() + days);
+  const handleEndDateChange = (newDate: Date) => {
     setEndDate(newDate);
   };
 
@@ -273,34 +270,10 @@ export default function SearchScreen() {
           <Text style={styles.sectionTitle}>Filters</Text>
 
           {/* Start Date */}
-          <Text style={styles.inputLabel}>Start Date</Text>
-          <View style={styles.datePickerRow}>
-            <TouchableOpacity style={styles.dateArrow} onPress={() => handleStartDateChange(-1)}>
-              <Ionicons name="chevron-back" size={24} color="#6366f1" />
-            </TouchableOpacity>
-            <View style={styles.dateDisplay}>
-              <Ionicons name="calendar" size={20} color="#6366f1" />
-              <Text style={styles.dateText}>{startDate.toLocaleDateString()}</Text>
-            </View>
-            <TouchableOpacity style={styles.dateArrow} onPress={() => handleStartDateChange(1)}>
-              <Ionicons name="chevron-forward" size={24} color="#6366f1" />
-            </TouchableOpacity>
-          </View>
+          <CalendarPicker date={startDate} onDateChange={handleStartDateChange} label="Start Date" />
 
           {/* End Date */}
-          <Text style={styles.inputLabel}>End Date</Text>
-          <View style={styles.datePickerRow}>
-            <TouchableOpacity style={styles.dateArrow} onPress={() => handleEndDateChange(-1)}>
-              <Ionicons name="chevron-back" size={24} color="#6366f1" />
-            </TouchableOpacity>
-            <View style={styles.dateDisplay}>
-              <Ionicons name="calendar" size={20} color="#6366f1" />
-              <Text style={styles.dateText}>{endDate.toLocaleDateString()}</Text>
-            </View>
-            <TouchableOpacity style={styles.dateArrow} onPress={() => handleEndDateChange(1)}>
-              <Ionicons name="chevron-forward" size={24} color="#6366f1" />
-            </TouchableOpacity>
-          </View>
+          <CalendarPicker date={endDate} onDateChange={handleEndDateChange} label="End Date" />
 
           {/* Category Filter */}
           <Text style={styles.inputLabel}>Categories</Text>

@@ -102,7 +102,7 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Build a multi-user daily expense tracking mobile app with Google Sign-In, expense management, visual reports (PieCharts), XLSX import/export, and PDF export capabilities"
+user_problem_statement: "Build a multi-user daily expense tracking mobile app. **UPDATE: Authentication has been REMOVED per user request. The app now bypasses login and goes straight to expense tracking.** Features include: expense management (add/edit/delete), visual reports (PieCharts), XLSX import/export, PDF export, calendar-based date selection, and all-time stats in Reports tab."
 
 backend:
   - task: "Auth session exchange API"
@@ -209,6 +209,21 @@ backend:
       - working: true
         agent: "testing"
         comment: "✅ TESTED: Settings API working perfectly. GET returns current currency symbol ($), PUT updates currency symbol (tested with € and reset to $). Default settings seeded on startup."
+  
+  - task: "Edit Expense API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "PUT /api/expenses/{expense_id} - updates existing expense with new date, amount, category, spent_on, and notes. Auto-creates categories and spent_on entries if they don't exist."
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Edit Expense API working perfectly. PUT /api/expenses/{expense_id} successfully updates all fields (date, amount, category, spent_on, notes). Auto-creates new categories and spent_on entries when they don't exist. Returns 404 for invalid expense_id. All test scenarios passed including field updates, auto-creation, and error handling."
 
 frontend:
   - task: "Login Screen with Google Sign-In"
@@ -258,6 +273,9 @@ frontend:
       - working: "NA"
         agent: "main"
         comment: "Today's total, recent expenses, expense form with editable dropdowns, XLSX import"
+      - working: "NA"
+        agent: "main"
+        comment: "Integrated CalendarPicker component for date selection, replacing arrow-based navigation. Now uses custom calendar modal with month/year navigation and date grid."
   
   - task: "Reports Screen"
     implemented: true
@@ -270,6 +288,9 @@ frontend:
       - working: "NA"
         agent: "main"
         comment: "Summary cards, PieCharts for category/vendor/daily spending, expense table with delete"
+      - working: "NA"
+        agent: "main"
+        comment: "Added Edit expense functionality with modal form. Users can now edit expenses directly from the table. Integrated CalendarPicker for date editing. Shows 'All Time' stats instead of monthly."
   
   - task: "Search & Export Screen"
     implemented: true
@@ -282,6 +303,9 @@ frontend:
       - working: "NA"
         agent: "main"
         comment: "Date range filters, category/vendor filters, search results with XLSX and PDF export"
+      - working: "NA"
+        agent: "main"
+        comment: "Integrated CalendarPicker component for start and end date selection in filters."
   
   - task: "Settings Screen"
     implemented: true
@@ -314,7 +338,10 @@ metadata:
   run_ui: false
 
 test_plan:
-  current_focus: []
+  current_focus:
+    - "Add Expense Screen"
+    - "Reports Screen"
+    - "Search & Export Screen"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -324,3 +351,9 @@ agent_communication:
     message: "Initial implementation of DailySpend Expense Tracker MVP complete. Backend has all required APIs including auth, expenses CRUD, categories, spent_on, and settings. Frontend has 5 tabs with full functionality. Please test the backend APIs first using the auth testing playbook in /app/auth_testing.md to create test user and session."
   - agent: "testing"
     message: "✅ BACKEND TESTING COMPLETE: All 7 backend APIs tested and working perfectly. Fixed critical ObjectId serialization issue in expense creation. Created comprehensive test suite in /app/backend_test.py. All CRUD operations, authentication, stats, and settings APIs are fully functional. Ready for frontend testing or deployment."
+  - agent: "main"
+    message: "⚠️ USER REQUESTED AUTHENTICATION REMOVAL: Removed all authentication from the app per user request. App now bypasses login and goes straight to tabs using a hardcoded default user ID."
+  - agent: "main"
+    message: "✅ PRIORITY 0 TASKS COMPLETED: (1) Integrated CalendarPicker component into Add Expense, Search, and Reports Edit modal screens. (2) Edit Expense functionality already exists in Reports screen with full UI modal. (3) Tab reordering already complete (Add Expense is 3rd tab, Profile tab hidden). Backend PUT /api/expenses/{expense_id} endpoint implemented. READY FOR BACKEND TESTING of Edit Expense API, then need user approval for frontend testing."
+  - agent: "testing"
+    message: "✅ EDIT EXPENSE API TESTING COMPLETE: PUT /api/expenses/{expense_id} working perfectly. All test scenarios passed: (1) Successfully updates all fields (date, amount, category, spent_on, notes), (2) Auto-creates new categories and spent_on entries when they don't exist, (3) Returns proper 404 error for invalid expense_id, (4) Field verification confirmed all updates work correctly. Updated backend_test.py with comprehensive Edit Expense tests. All 8 backend APIs now fully tested and working."

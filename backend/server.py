@@ -157,27 +157,29 @@ async def get_recent_expenses(limit: int = 5):
     return expenses
 
 @api_router.get("/expenses/stats")
-async def get_expense_stats(start_date: Optional[str] = None, end_date: Optional[str] = None):
+async def get_expense_stats(start_date: Optional[str] = None, end_date: Optional[str] = None, all_time: Optional[str] = None):
     """Get expense statistics"""
     query = {"user_id": DEFAULT_USER_ID}
     
-    # Default to current month if no dates provided
-    if not start_date and not end_date:
-        now = datetime.now(timezone.utc)
-        start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
-        # Get last day of month
-        if now.month == 12:
-            end_date = now.replace(year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
-        else:
-            end_date = now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
-    
-    if start_date:
-        query["date"] = {"$gte": datetime.fromisoformat(start_date.replace('Z', '+00:00'))}
-    if end_date:
-        if "date" in query:
-            query["date"]["$lte"] = datetime.fromisoformat(end_date.replace('Z', '+00:00'))
-        else:
-            query["date"] = {"$lte": datetime.fromisoformat(end_date.replace('Z', '+00:00'))}
+    # If all_time is set, don't filter by date
+    if all_time != "true":
+        # Default to current month if no dates provided
+        if not start_date and not end_date:
+            now = datetime.now(timezone.utc)
+            start_date = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+            # Get last day of month
+            if now.month == 12:
+                end_date = now.replace(year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+            else:
+                end_date = now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+        
+        if start_date:
+            query["date"] = {"$gte": datetime.fromisoformat(start_date.replace('Z', '+00:00'))}
+        if end_date:
+            if "date" in query:
+                query["date"]["$lte"] = datetime.fromisoformat(end_date.replace('Z', '+00:00'))
+            else:
+                query["date"] = {"$lte": datetime.fromisoformat(end_date.replace('Z', '+00:00'))}
     
     # Total spent
     total_pipeline = [
@@ -351,6 +353,41 @@ async def create_expenses_batch(batch: ExpenseBatchCreate):
             })
     
     return {"imported": len(expenses_to_insert)}
+
+@api_router.put("/expenses/{expense_id}")
+async def update_expense(expense_id: str, expense: ExpenseCreate):
+    """Update an expense"""
+    result = await db.expenses.update_one(
+        {"expense_id": expense_id, "user_id": DEFAULT_USER_ID},
+        {"$set": {
+            "date": expense.date,
+            "amount": expense.amount,
+            "category": expense.category,
+            "spent_on": expense.spent_on,
+            "notes": expense.notes or ""
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Expense not found")
+    
+    # Auto-add category if not exists
+    existing_category = await db.categories.find_one({"name": expense.category})
+    if not existing_category:
+        await db.categories.insert_one({
+            "category_id": f"cat_{uuid.uuid4().hex[:8]}",
+            "name": expense.category
+        })
+    
+    # Auto-add spent_on if not exists
+    existing_spenton = await db.spenton.find_one({"name": expense.spent_on})
+    if not existing_spenton:
+        await db.spenton.insert_one({
+            "spenton_id": f"sp_{uuid.uuid4().hex[:8]}",
+            "name": expense.spent_on
+        })
+    
+    return {"message": "Expense updated"}
 
 @api_router.delete("/expenses/{expense_id}")
 async def delete_expense(expense_id: str):

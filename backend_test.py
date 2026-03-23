@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 DailySpend Expense Tracker Backend API Tests
-Tests all backend APIs with authentication
+Tests all backend APIs without authentication (DEFAULT_USER_ID approach)
 """
 
 import requests
@@ -10,33 +10,12 @@ from datetime import datetime, timezone
 import sys
 
 # Test configuration
-BASE_URL = "https://expense-track-app.preview.emergentagent.com/api"
-SESSION_TOKEN = "test_session_1774240059396"
-USER_ID = "test-user-1774240059396"
+BASE_URL = "https://expense-mobile-2.preview.emergentagent.com/api"
 
-# Headers for authenticated requests
-AUTH_HEADERS = {
-    "Authorization": f"Bearer {SESSION_TOKEN}",
+# Headers for requests (no auth needed)
+HEADERS = {
     "Content-Type": "application/json"
 }
-
-def test_auth_me():
-    """Test GET /api/auth/me"""
-    print("🔐 Testing Auth Me Endpoint...")
-    try:
-        response = requests.get(f"{BASE_URL}/auth/me", headers=AUTH_HEADERS)
-        print(f"Status: {response.status_code}")
-        
-        if response.status_code == 200:
-            data = response.json()
-            print(f"✅ Auth working - User: {data.get('name')} ({data.get('email')})")
-            return True, data
-        else:
-            print(f"❌ Auth failed: {response.text}")
-            return False, None
-    except Exception as e:
-        print(f"❌ Auth error: {e}")
-        return False, None
 
 def test_categories():
     """Test Categories CRUD APIs"""
@@ -64,7 +43,7 @@ def test_categories():
         new_category = {"name": "Test Category"}
         response = requests.post(f"{BASE_URL}/categories", 
                                json=new_category, 
-                               headers={"Content-Type": "application/json"})
+                               headers=HEADERS)
         print(f"POST Category Status: {response.status_code}")
         
         if response.status_code == 200:
@@ -76,7 +55,7 @@ def test_categories():
             updated_category = {"name": "Updated Test Category"}
             response = requests.put(f"{BASE_URL}/categories/{category_id}", 
                                   json=updated_category,
-                                  headers={"Content-Type": "application/json"})
+                                  headers=HEADERS)
             print(f"PUT Category Status: {response.status_code}")
             
             if response.status_code == 200:
@@ -127,7 +106,7 @@ def test_spenton():
         new_spenton = {"name": "Test Vendor"}
         response = requests.post(f"{BASE_URL}/spenton", 
                                json=new_spenton, 
-                               headers={"Content-Type": "application/json"})
+                               headers=HEADERS)
         print(f"POST Spent On Status: {response.status_code}")
         
         if response.status_code == 200:
@@ -139,7 +118,7 @@ def test_spenton():
             updated_spenton = {"name": "Updated Test Vendor"}
             response = requests.put(f"{BASE_URL}/spenton/{spenton_id}", 
                                   json=updated_spenton,
-                                  headers={"Content-Type": "application/json"})
+                                  headers=HEADERS)
             print(f"PUT Spent On Status: {response.status_code}")
             
             if response.status_code == 200:
@@ -190,7 +169,7 @@ def test_settings():
         new_settings = {"currency_symbol": "€"}
         response = requests.put(f"{BASE_URL}/settings", 
                               json=new_settings,
-                              headers={"Content-Type": "application/json"})
+                              headers=HEADERS)
         print(f"PUT Settings Status: {response.status_code}")
         
         if response.status_code == 200:
@@ -201,7 +180,7 @@ def test_settings():
             reset_settings = {"currency_symbol": "$"}
             requests.put(f"{BASE_URL}/settings", 
                         json=reset_settings,
-                        headers={"Content-Type": "application/json"})
+                        headers=HEADERS)
             print("✅ Reset currency back to $")
         else:
             print(f"❌ PUT Settings failed: {response.text}")
@@ -219,7 +198,7 @@ def test_expenses():
     
     # Test GET expenses (should be empty initially)
     try:
-        response = requests.get(f"{BASE_URL}/expenses", headers=AUTH_HEADERS)
+        response = requests.get(f"{BASE_URL}/expenses")
         print(f"GET Expenses Status: {response.status_code}")
         
         if response.status_code == 200:
@@ -243,7 +222,7 @@ def test_expenses():
         }
         response = requests.post(f"{BASE_URL}/expenses", 
                                json=new_expense, 
-                               headers=AUTH_HEADERS)
+                               headers=HEADERS)
         print(f"POST Expense Status: {response.status_code}")
         
         if response.status_code == 200:
@@ -252,34 +231,34 @@ def test_expenses():
             print(f"✅ Created expense: ${data.get('amount')} at {data.get('spent_on')} (ID: {expense_id})")
             
             # Test GET expenses again (should have 1 now)
-            response = requests.get(f"{BASE_URL}/expenses", headers=AUTH_HEADERS)
+            response = requests.get(f"{BASE_URL}/expenses")
             if response.status_code == 200:
                 expenses = response.json()
                 print(f"✅ Now have {len(expenses)} expenses")
             
             # Test today's total
-            response = requests.get(f"{BASE_URL}/expenses/today-total", headers=AUTH_HEADERS)
+            response = requests.get(f"{BASE_URL}/expenses/today-total")
             print(f"Today Total Status: {response.status_code}")
             if response.status_code == 200:
                 total_data = response.json()
                 print(f"✅ Today's total: ${total_data.get('total')}")
             
             # Test recent expenses
-            response = requests.get(f"{BASE_URL}/expenses/recent", headers=AUTH_HEADERS)
+            response = requests.get(f"{BASE_URL}/expenses/recent")
             print(f"Recent Expenses Status: {response.status_code}")
             if response.status_code == 200:
                 recent = response.json()
                 print(f"✅ Recent expenses: {len(recent)} items")
             
             # Test expense stats
-            response = requests.get(f"{BASE_URL}/expenses/stats", headers=AUTH_HEADERS)
+            response = requests.get(f"{BASE_URL}/expenses/stats")
             print(f"Expense Stats Status: {response.status_code}")
             if response.status_code == 200:
                 stats = response.json()
                 print(f"✅ Stats - Total: ${stats.get('total_spent')}, Transactions: {stats.get('transaction_count')}")
             
             # Test profile stats
-            response = requests.get(f"{BASE_URL}/expenses/profile-stats", headers=AUTH_HEADERS)
+            response = requests.get(f"{BASE_URL}/expenses/profile-stats")
             print(f"Profile Stats Status: {response.status_code}")
             if response.status_code == 200:
                 profile_stats = response.json()
@@ -306,14 +285,14 @@ def test_expenses():
             }
             response = requests.post(f"{BASE_URL}/expenses/batch", 
                                    json=batch_expenses, 
-                                   headers=AUTH_HEADERS)
+                                   headers=HEADERS)
             print(f"Batch Import Status: {response.status_code}")
             if response.status_code == 200:
                 batch_data = response.json()
                 print(f"✅ Batch imported: {batch_data.get('imported')} expenses")
             
             # Test DELETE expense
-            response = requests.delete(f"{BASE_URL}/expenses/{expense_id}", headers=AUTH_HEADERS)
+            response = requests.delete(f"{BASE_URL}/expenses/{expense_id}")
             print(f"DELETE Expense Status: {response.status_code}")
             
             if response.status_code == 200:
@@ -331,28 +310,187 @@ def test_expenses():
     
     return True
 
+def test_edit_expense():
+    """Test Edit Expense API (PUT /api/expenses/{expense_id})"""
+    print("\n✏️ Testing Edit Expense API...")
+    
+    # Step 1: Create an expense to edit
+    try:
+        original_expense = {
+            "date": "2025-01-20T10:00:00Z",
+            "amount": 30.00,
+            "category": "Food",
+            "spent_on": "Pizza Palace",
+            "notes": "dinner"
+        }
+        response = requests.post(f"{BASE_URL}/expenses", 
+                               json=original_expense, 
+                               headers=HEADERS)
+        print(f"Creating test expense - Status: {response.status_code}")
+        
+        if response.status_code != 200:
+            print(f"❌ Failed to create test expense: {response.text}")
+            return False
+            
+        created_expense = response.json()
+        expense_id = created_expense.get('expense_id')
+        print(f"✅ Created test expense: ${created_expense.get('amount')} at {created_expense.get('spent_on')} (ID: {expense_id})")
+        
+    except Exception as e:
+        print(f"❌ Error creating test expense: {e}")
+        return False
+    
+    # Step 2: Test PUT with valid expense_id - update all fields
+    try:
+        updated_expense = {
+            "date": "2025-01-21T15:30:00Z",
+            "amount": 45.75,
+            "category": "Entertainment",
+            "spent_on": "Cinema World",
+            "notes": "movie night with friends"
+        }
+        response = requests.put(f"{BASE_URL}/expenses/{expense_id}", 
+                              json=updated_expense, 
+                              headers=HEADERS)
+        print(f"PUT Expense Status: {response.status_code}")
+        
+        if response.status_code == 200:
+            print("✅ Expense updated successfully")
+            
+            # Verify the update by getting the expense
+            response = requests.get(f"{BASE_URL}/expenses")
+            if response.status_code == 200:
+                expenses = response.json()
+                updated_exp = None
+                for exp in expenses:
+                    if exp.get('expense_id') == expense_id:
+                        updated_exp = exp
+                        break
+                
+                if updated_exp:
+                    print(f"✅ Verified update - Amount: ${updated_exp.get('amount')}, Category: {updated_exp.get('category')}, Spent On: {updated_exp.get('spent_on')}")
+                    
+                    # Check if all fields were updated correctly
+                    if (updated_exp.get('amount') == 45.75 and 
+                        updated_exp.get('category') == "Entertainment" and 
+                        updated_exp.get('spent_on') == "Cinema World" and
+                        updated_exp.get('notes') == "movie night with friends"):
+                        print("✅ All fields updated correctly")
+                    else:
+                        print("❌ Some fields were not updated correctly")
+                        return False
+                else:
+                    print("❌ Could not find updated expense")
+                    return False
+            else:
+                print(f"❌ Failed to verify update: {response.text}")
+                return False
+        else:
+            print(f"❌ PUT Expense failed: {response.text}")
+            return False
+            
+    except Exception as e:
+        print(f"❌ Edit expense error: {e}")
+        return False
+    
+    # Step 3: Test auto-creation of new category and spent_on
+    try:
+        new_category_expense = {
+            "date": "2025-01-22T12:00:00Z",
+            "amount": 120.00,
+            "category": "New Test Category",
+            "spent_on": "New Test Vendor",
+            "notes": "testing auto-creation"
+        }
+        response = requests.put(f"{BASE_URL}/expenses/{expense_id}", 
+                              json=new_category_expense, 
+                              headers=HEADERS)
+        print(f"PUT with new category/vendor - Status: {response.status_code}")
+        
+        if response.status_code == 200:
+            print("✅ Updated with new category and vendor")
+            
+            # Check if new category was created
+            response = requests.get(f"{BASE_URL}/categories")
+            if response.status_code == 200:
+                categories = response.json()
+                new_cat_found = any(cat.get('name') == "New Test Category" for cat in categories)
+                if new_cat_found:
+                    print("✅ New category auto-created successfully")
+                else:
+                    print("❌ New category was not auto-created")
+                    return False
+            
+            # Check if new spent_on was created
+            response = requests.get(f"{BASE_URL}/spenton")
+            if response.status_code == 200:
+                spentons = response.json()
+                new_vendor_found = any(sp.get('name') == "New Test Vendor" for sp in spentons)
+                if new_vendor_found:
+                    print("✅ New vendor auto-created successfully")
+                else:
+                    print("❌ New vendor was not auto-created")
+                    return False
+        else:
+            print(f"❌ PUT with new category/vendor failed: {response.text}")
+            return False
+            
+    except Exception as e:
+        print(f"❌ Auto-creation test error: {e}")
+        return False
+    
+    # Step 4: Test PUT with invalid expense_id (should return 404)
+    try:
+        invalid_expense = {
+            "date": "2025-01-20T10:00:00Z",
+            "amount": 10.00,
+            "category": "Food",
+            "spent_on": "Test",
+            "notes": "should fail"
+        }
+        response = requests.put(f"{BASE_URL}/expenses/invalid_expense_id", 
+                              json=invalid_expense, 
+                              headers=HEADERS)
+        print(f"PUT with invalid ID - Status: {response.status_code}")
+        
+        if response.status_code == 404:
+            print("✅ Correctly returned 404 for invalid expense ID")
+        else:
+            print(f"❌ Expected 404 but got {response.status_code}: {response.text}")
+            return False
+            
+    except Exception as e:
+        print(f"❌ Invalid ID test error: {e}")
+        return False
+    
+    # Step 5: Clean up - delete the test expense
+    try:
+        response = requests.delete(f"{BASE_URL}/expenses/{expense_id}")
+        if response.status_code == 200:
+            print("✅ Test expense cleaned up successfully")
+        else:
+            print(f"⚠️ Failed to clean up test expense: {response.text}")
+            
+    except Exception as e:
+        print(f"⚠️ Cleanup error: {e}")
+    
+    return True
+
 def main():
     """Run all backend API tests"""
     print("🚀 Starting DailySpend Backend API Tests")
     print(f"Base URL: {BASE_URL}")
-    print(f"Session Token: {SESSION_TOKEN[:20]}...")
+    print("Authentication: DISABLED (using DEFAULT_USER_ID)")
     print("=" * 60)
     
     results = {}
     
-    # Test authentication first
-    auth_success, user_data = test_auth_me()
-    results['auth'] = auth_success
-    
-    if not auth_success:
-        print("\n❌ Authentication failed - stopping tests")
-        return False
-    
-    # Test all APIs
+    # Test all APIs (no authentication needed)
     results['categories'] = test_categories()
     results['spenton'] = test_spenton()
     results['settings'] = test_settings()
     results['expenses'] = test_expenses()
+    results['edit_expense'] = test_edit_expense()  # New Edit Expense API test
     
     # Summary
     print("\n" + "=" * 60)

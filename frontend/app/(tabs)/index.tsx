@@ -19,6 +19,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { apiGet, apiPost } from '../../utils/api';
 import * as XLSX from 'xlsx';
+import CalendarPicker from '../../components/CalendarPicker';
 
 interface Expense {
   expense_id: string;
@@ -50,8 +51,6 @@ export default function AddExpenseScreen() {
 
   // Form state
   const [date, setDate] = useState(new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [spentOn, setSpentOn] = useState('');
@@ -209,19 +208,11 @@ export default function AddExpenseScreen() {
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
-    return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString();
   };
 
-  // Date picker handlers
-  const handleDateChange = (days: number) => {
-    const newDate = new Date(date);
-    newDate.setDate(newDate.getDate() + days);
-    setDate(newDate);
-  };
-
-  const handleTimeChange = (hours: number) => {
-    const newDate = new Date(date);
-    newDate.setHours(newDate.getHours() + hours);
+  // Date picker handler
+  const handleDateChange = (newDate: Date) => {
     setDate(newDate);
   };
 
@@ -277,36 +268,7 @@ export default function AddExpenseScreen() {
             <Text style={styles.sectionTitle}>New Expense</Text>
 
             {/* Date Picker */}
-            <Text style={styles.inputLabel}>Date</Text>
-            <View style={styles.datePickerRow}>
-              <TouchableOpacity style={styles.dateArrow} onPress={() => handleDateChange(-1)}>
-                <Ionicons name="chevron-back" size={24} color="#6366f1" />
-              </TouchableOpacity>
-              <View style={styles.dateDisplay}>
-                <Ionicons name="calendar" size={20} color="#6366f1" />
-                <Text style={styles.dateText}>{date.toLocaleDateString()}</Text>
-              </View>
-              <TouchableOpacity style={styles.dateArrow} onPress={() => handleDateChange(1)}>
-                <Ionicons name="chevron-forward" size={24} color="#6366f1" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Time Picker */}
-            <Text style={styles.inputLabel}>Time</Text>
-            <View style={styles.datePickerRow}>
-              <TouchableOpacity style={styles.dateArrow} onPress={() => handleTimeChange(-1)}>
-                <Ionicons name="chevron-back" size={24} color="#6366f1" />
-              </TouchableOpacity>
-              <View style={styles.dateDisplay}>
-                <Ionicons name="time" size={20} color="#6366f1" />
-                <Text style={styles.dateText}>
-                  {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
-              </View>
-              <TouchableOpacity style={styles.dateArrow} onPress={() => handleTimeChange(1)}>
-                <Ionicons name="chevron-forward" size={24} color="#6366f1" />
-              </TouchableOpacity>
-            </View>
+            <CalendarPicker date={date} onDateChange={handleDateChange} label="Date" />
 
             {/* Amount */}
             <Text style={styles.inputLabel}>Amount</Text>
@@ -510,7 +472,7 @@ export default function AddExpenseScreen() {
 
       {/* Import Result Modal */}
       <Modal visible={importResult !== null} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <View style={styles.resultModalOverlay}>
           <View style={styles.resultModalContent}>
             <Ionicons name="checkmark-circle" size={48} color="#10b981" />
             <Text style={styles.resultModalTitle}>Import Complete</Text>
@@ -810,6 +772,12 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  resultModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   resultModalContent: {
     backgroundColor: '#1a1a1a',
