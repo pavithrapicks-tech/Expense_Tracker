@@ -11,10 +11,10 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
   Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { apiGet, apiPost } from '../../utils/api';
@@ -56,8 +56,8 @@ export default function AddExpenseScreen() {
   const [category, setCategory] = useState('');
   const [spentOn, setSpentOn] = useState('');
   const [notes, setNotes] = useState('');
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
-  const [showSpentOnDropdown, setShowSpentOnDropdown] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showSpentOnModal, setShowSpentOnModal] = useState(false);
 
   // Import state
   const [importLoading, setImportLoading] = useState(false);
@@ -143,23 +143,19 @@ export default function AddExpenseScreen() {
       setImportLoading(true);
       const file = result.assets[0];
       
-      // Read file content
       const fileContent = await FileSystem.readAsStringAsync(file.uri, {
         encoding: FileSystem.EncodingType.Base64,
       });
 
-      // Parse XLSX
       const workbook = XLSX.read(fileContent, { type: 'base64' });
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const data = XLSX.utils.sheet_to_json(worksheet);
 
-      // Process rows
       const expenses: any[] = [];
       let skipped = 0;
 
       for (const row of data as any[]) {
-        // Handle case-insensitive column names
         const dateVal = row['date'] || row['Date'] || row['DATE'];
         const categoryVal = row['category'] || row['Category'] || row['CATEGORY'];
         const spentOnVal = row['spent on'] || row['Spent On'] || row['SPENT ON'] || row['spent_on'] || row['SpentOn'];
@@ -176,10 +172,8 @@ export default function AddExpenseScreen() {
           continue;
         }
 
-        // Parse date
         let parsedDate: Date;
         if (typeof dateVal === 'number') {
-          // Excel serial date
           parsedDate = new Date((dateVal - 25569) * 86400 * 1000);
         } else {
           parsedDate = new Date(dateVal);
@@ -218,13 +212,18 @@ export default function AddExpenseScreen() {
     return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
-  const filteredCategories = categories.filter(c =>
-    c.name.toLowerCase().includes(category.toLowerCase())
-  );
+  // Date picker handlers
+  const handleDateChange = (days: number) => {
+    const newDate = new Date(date);
+    newDate.setDate(newDate.getDate() + days);
+    setDate(newDate);
+  };
 
-  const filteredSpentOns = spentOns.filter(s =>
-    s.name.toLowerCase().includes(spentOn.toLowerCase())
-  );
+  const handleTimeChange = (hours: number) => {
+    const newDate = new Date(date);
+    newDate.setHours(newDate.getHours() + hours);
+    setDate(newDate);
+  };
 
   if (loading) {
     return (
@@ -277,55 +276,45 @@ export default function AddExpenseScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>New Expense</Text>
 
-            {/* Date & Time */}
-            <View style={styles.row}>
-              <TouchableOpacity
-                style={[styles.input, styles.halfInput]}
-                onPress={() => setShowDatePicker(true)}
-              >
-                <Ionicons name="calendar" size={20} color="#6366f1" />
-                <Text style={styles.inputText}>{date.toLocaleDateString()}</Text>
+            {/* Date Picker */}
+            <Text style={styles.inputLabel}>Date</Text>
+            <View style={styles.datePickerRow}>
+              <TouchableOpacity style={styles.dateArrow} onPress={() => handleDateChange(-1)}>
+                <Ionicons name="chevron-back" size={24} color="#6366f1" />
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.input, styles.halfInput]}
-                onPress={() => setShowTimePicker(true)}
-              >
-                <Ionicons name="time" size={20} color="#6366f1" />
-                <Text style={styles.inputText}>
-                  {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </Text>
+              <View style={styles.dateDisplay}>
+                <Ionicons name="calendar" size={20} color="#6366f1" />
+                <Text style={styles.dateText}>{date.toLocaleDateString()}</Text>
+              </View>
+              <TouchableOpacity style={styles.dateArrow} onPress={() => handleDateChange(1)}>
+                <Ionicons name="chevron-forward" size={24} color="#6366f1" />
               </TouchableOpacity>
             </View>
 
-            {showDatePicker && (
-              <DateTimePicker
-                value={date}
-                mode="date"
-                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(e, selectedDate) => {
-                  setShowDatePicker(Platform.OS === 'ios');
-                  if (selectedDate) setDate(selectedDate);
-                }}
-              />
-            )}
-            {showTimePicker && (
-              <DateTimePicker
-                value={date}
-                mode="time"
-                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                onChange={(e, selectedDate) => {
-                  setShowTimePicker(Platform.OS === 'ios');
-                  if (selectedDate) setDate(selectedDate);
-                }}
-              />
-            )}
+            {/* Time Picker */}
+            <Text style={styles.inputLabel}>Time</Text>
+            <View style={styles.datePickerRow}>
+              <TouchableOpacity style={styles.dateArrow} onPress={() => handleTimeChange(-1)}>
+                <Ionicons name="chevron-back" size={24} color="#6366f1" />
+              </TouchableOpacity>
+              <View style={styles.dateDisplay}>
+                <Ionicons name="time" size={20} color="#6366f1" />
+                <Text style={styles.dateText}>
+                  {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.dateArrow} onPress={() => handleTimeChange(1)}>
+                <Ionicons name="chevron-forward" size={24} color="#6366f1" />
+              </TouchableOpacity>
+            </View>
 
             {/* Amount */}
+            <Text style={styles.inputLabel}>Amount</Text>
             <View style={styles.inputWrapper}>
               <Text style={styles.currencyPrefix}>{currencySymbol}</Text>
               <TextInput
                 style={[styles.input, styles.amountInput]}
-                placeholder="Amount"
+                placeholder="0.00"
                 placeholderTextColor="#6b7280"
                 keyboardType="numeric"
                 value={amount}
@@ -333,78 +322,35 @@ export default function AddExpenseScreen() {
               />
             </View>
 
-            {/* Category */}
-            <View style={styles.dropdownContainer}>
-              <TextInput
-                style={styles.input}
-                placeholder="Category"
-                placeholderTextColor="#6b7280"
-                value={category}
-                onChangeText={(text) => {
-                  setCategory(text);
-                  setShowCategoryDropdown(true);
-                }}
-                onFocus={() => setShowCategoryDropdown(true)}
-                onBlur={() => setTimeout(() => setShowCategoryDropdown(false), 200)}
-              />
-              {showCategoryDropdown && filteredCategories.length > 0 && (
-                <View style={styles.dropdown}>
-                  <ScrollView nestedScrollEnabled style={{ maxHeight: 150 }}>
-                    {filteredCategories.map((cat) => (
-                      <TouchableOpacity
-                        key={cat.category_id}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          setCategory(cat.name);
-                          setShowCategoryDropdown(false);
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{cat.name}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-            </View>
+            {/* Category Selector */}
+            <Text style={styles.inputLabel}>Category</Text>
+            <TouchableOpacity
+              style={styles.selectorButton}
+              onPress={() => setShowCategoryModal(true)}
+            >
+              <Text style={category ? styles.selectorText : styles.selectorPlaceholder}>
+                {category || 'Select or type a category'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color="#6b7280" />
+            </TouchableOpacity>
 
-            {/* Spent On */}
-            <View style={styles.dropdownContainer}>
-              <TextInput
-                style={styles.input}
-                placeholder="Where did you spend? (e.g. McDonald's, Amazon)"
-                placeholderTextColor="#6b7280"
-                value={spentOn}
-                onChangeText={(text) => {
-                  setSpentOn(text);
-                  setShowSpentOnDropdown(true);
-                }}
-                onFocus={() => setShowSpentOnDropdown(true)}
-                onBlur={() => setTimeout(() => setShowSpentOnDropdown(false), 200)}
-              />
-              {showSpentOnDropdown && filteredSpentOns.length > 0 && (
-                <View style={styles.dropdown}>
-                  <ScrollView nestedScrollEnabled style={{ maxHeight: 150 }}>
-                    {filteredSpentOns.map((sp) => (
-                      <TouchableOpacity
-                        key={sp.spenton_id}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          setSpentOn(sp.name);
-                          setShowSpentOnDropdown(false);
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{sp.name}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
-            </View>
+            {/* Spent On Selector */}
+            <Text style={styles.inputLabel}>Where did you spend?</Text>
+            <TouchableOpacity
+              style={styles.selectorButton}
+              onPress={() => setShowSpentOnModal(true)}
+            >
+              <Text style={spentOn ? styles.selectorText : styles.selectorPlaceholder}>
+                {spentOn || 'Select or type a vendor/place'}
+              </Text>
+              <Ionicons name="chevron-down" size={20} color="#6b7280" />
+            </TouchableOpacity>
 
             {/* Notes */}
+            <Text style={styles.inputLabel}>Notes (optional)</Text>
             <TextInput
               style={[styles.input, styles.notesInput]}
-              placeholder="Notes (optional)"
+              placeholder="Add notes..."
               placeholderTextColor="#6b7280"
               value={notes}
               onChangeText={setNotes}
@@ -454,23 +400,131 @@ export default function AddExpenseScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {/* Category Selection Modal */}
+      <Modal visible={showCategoryModal} transparent animationType="slide">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowCategoryModal(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Category</Text>
+              <TouchableOpacity onPress={() => setShowCategoryModal(false)}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Type to add new category..."
+              placeholderTextColor="#6b7280"
+              value={category}
+              onChangeText={setCategory}
+            />
+            <ScrollView style={styles.modalList}>
+              {categories.map((cat) => (
+                <TouchableOpacity
+                  key={cat.category_id}
+                  style={[
+                    styles.modalItem,
+                    category === cat.name && styles.modalItemSelected,
+                  ]}
+                  onPress={() => {
+                    setCategory(cat.name);
+                    setShowCategoryModal(false);
+                  }}
+                >
+                  <Text style={[
+                    styles.modalItemText,
+                    category === cat.name && styles.modalItemTextSelected,
+                  ]}>
+                    {cat.name}
+                  </Text>
+                  {category === cat.name && (
+                    <Ionicons name="checkmark" size={20} color="#6366f1" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.modalDoneButton}
+              onPress={() => setShowCategoryModal(false)}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Spent On Selection Modal */}
+      <Modal visible={showSpentOnModal} transparent animationType="slide">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowSpentOnModal(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Vendor/Place</Text>
+              <TouchableOpacity onPress={() => setShowSpentOnModal(false)}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Type vendor name (e.g. McDonald's, Amazon)..."
+              placeholderTextColor="#6b7280"
+              value={spentOn}
+              onChangeText={setSpentOn}
+            />
+            <ScrollView style={styles.modalList}>
+              {spentOns.length === 0 ? (
+                <Text style={styles.modalEmptyText}>No saved vendors yet. Type above to add one.</Text>
+              ) : (
+                spentOns.map((sp) => (
+                  <TouchableOpacity
+                    key={sp.spenton_id}
+                    style={[
+                      styles.modalItem,
+                      spentOn === sp.name && styles.modalItemSelected,
+                    ]}
+                    onPress={() => {
+                      setSpentOn(sp.name);
+                      setShowSpentOnModal(false);
+                    }}
+                  >
+                    <Text style={[
+                      styles.modalItemText,
+                      spentOn === sp.name && styles.modalItemTextSelected,
+                    ]}>
+                      {sp.name}
+                    </Text>
+                    {spentOn === sp.name && (
+                      <Ionicons name="checkmark" size={20} color="#6366f1" />
+                    )}
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.modalDoneButton}
+              onPress={() => setShowSpentOnModal(false)}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Import Result Modal */}
       <Modal visible={importResult !== null} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={styles.resultModalContent}>
             <Ionicons name="checkmark-circle" size={48} color="#10b981" />
-            <Text style={styles.modalTitle}>Import Complete</Text>
-            <Text style={styles.modalText}>
+            <Text style={styles.resultModalTitle}>Import Complete</Text>
+            <Text style={styles.resultModalText}>
               {importResult?.imported} expenses imported
             </Text>
-            <Text style={styles.modalText}>
+            <Text style={styles.resultModalText}>
               {importResult?.skipped} rows skipped
             </Text>
             <TouchableOpacity
-              style={styles.modalButton}
+              style={styles.resultModalButton}
               onPress={() => setImportResult(null)}
             >
-              <Text style={styles.modalButtonText}>OK</Text>
+              <Text style={styles.resultModalButtonText}>OK</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -561,16 +615,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
   },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
+  inputLabel: {
+    color: '#9ca3af',
+    fontSize: 14,
+    marginBottom: 8,
+    marginTop: 12,
   },
-  halfInput: {
-    flex: 1,
+  datePickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  dateArrow: {
+    padding: 12,
+    backgroundColor: '#1a1a1a',
+    borderRadius: 10,
+  },
+  dateDisplay: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#1a1a1a',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#2a2a2a',
+  },
+  dateText: {
+    color: '#fff',
+    fontSize: 16,
   },
   input: {
     backgroundColor: '#1a1a1a',
@@ -578,20 +653,14 @@ const styles = StyleSheet.create({
     padding: 16,
     color: '#fff',
     fontSize: 16,
-    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#2a2a2a',
-  },
-  inputText: {
-    color: '#fff',
-    fontSize: 16,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    marginBottom: 12,
     borderWidth: 1,
     borderColor: '#2a2a2a',
   },
@@ -603,31 +672,24 @@ const styles = StyleSheet.create({
   },
   amountInput: {
     flex: 1,
-    marginBottom: 0,
     borderWidth: 0,
   },
-  dropdownContainer: {
-    position: 'relative',
-    zIndex: 1,
-  },
-  dropdown: {
-    position: 'absolute',
-    top: 58,
-    left: 0,
-    right: 0,
-    backgroundColor: '#2a2a2a',
+  selectorButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1a1a1a',
     borderRadius: 12,
-    maxHeight: 150,
-    zIndex: 100,
-    elevation: 5,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#2a2a2a',
   },
-  dropdownItem: {
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#3a3a3a',
-  },
-  dropdownText: {
+  selectorText: {
     color: '#fff',
+    fontSize: 16,
+  },
+  selectorPlaceholder: {
+    color: '#6b7280',
     fontSize: 16,
   },
   notesInput: {
@@ -642,7 +704,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#6366f1',
     padding: 16,
     borderRadius: 12,
-    marginTop: 8,
+    marginTop: 20,
   },
   submitButtonText: {
     color: '#fff',
@@ -678,37 +740,104 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
   modalContent: {
+    backgroundColor: '#1a1a1a',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '70%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  modalInput: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    padding: 14,
+    color: '#fff',
+    fontSize: 16,
+    marginBottom: 16,
+  },
+  modalList: {
+    maxHeight: 300,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderRadius: 10,
+    marginBottom: 8,
+    backgroundColor: '#2a2a2a',
+  },
+  modalItemSelected: {
+    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+    borderWidth: 1,
+    borderColor: '#6366f1',
+  },
+  modalItemText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  modalItemTextSelected: {
+    color: '#6366f1',
+    fontWeight: '600',
+  },
+  modalEmptyText: {
+    color: '#6b7280',
+    fontSize: 14,
+    textAlign: 'center',
+    padding: 20,
+  },
+  modalDoneButton: {
+    backgroundColor: '#6366f1',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  modalDoneText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  resultModalContent: {
     backgroundColor: '#1a1a1a',
     padding: 32,
     borderRadius: 20,
     alignItems: 'center',
-    width: '80%',
-    maxWidth: 320,
+    margin: 20,
   },
-  modalTitle: {
+  resultModalTitle: {
     color: '#fff',
     fontSize: 20,
     fontWeight: '600',
     marginTop: 16,
     marginBottom: 8,
   },
-  modalText: {
+  resultModalText: {
     color: '#9ca3af',
     fontSize: 16,
     marginBottom: 4,
   },
-  modalButton: {
+  resultModalButton: {
     backgroundColor: '#6366f1',
     paddingVertical: 12,
     paddingHorizontal: 32,
     borderRadius: 8,
     marginTop: 20,
   },
-  modalButtonText: {
+  resultModalButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',

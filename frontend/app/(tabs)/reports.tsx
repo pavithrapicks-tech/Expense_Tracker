@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,6 +47,7 @@ export default function ReportsScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('$');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(0);
   const pageSize = 10;
 
@@ -53,9 +55,9 @@ export default function ReportsScreen() {
   const [deleteConfirmStep, setDeleteConfirmStep] = useState(0);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (showLoader = true) => {
     try {
-      setLoading(true);
+      if (showLoader) setLoading(true);
       const [statsData, expensesData, settingsData] = await Promise.all([
         apiGet('/expenses/stats'),
         apiGet('/expenses'),
@@ -68,11 +70,17 @@ export default function ReportsScreen() {
       console.error('Error loading data:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadData(false);
   }, [loadData]);
 
   const handleDeletePress = (expense: Expense) => {
@@ -129,9 +137,27 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <Text style={styles.header}>Reports</Text>
-        <Text style={styles.subHeader}>Current Month</Text>
+      <ScrollView 
+        style={styles.scrollView} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={['#6366f1']}
+            tintColor="#6366f1"
+          />
+        }
+      >
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.header}>Reports</Text>
+            <Text style={styles.subHeader}>Current Month</Text>
+          </View>
+          <TouchableOpacity style={styles.refreshButton} onPress={handleRefresh}>
+            <Ionicons name="refresh" size={24} color="#6366f1" />
+          </TouchableOpacity>
+        </View>
 
         {/* Summary Cards */}
         <View style={styles.cardsContainer}>
@@ -362,16 +388,26 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 16,
   },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginTop: 16,
+    marginBottom: 24,
+  },
   header: {
     fontSize: 28,
     fontWeight: '700',
     color: '#fff',
-    marginTop: 16,
   },
   subHeader: {
     fontSize: 14,
     color: '#6b7280',
-    marginBottom: 24,
+  },
+  refreshButton: {
+    padding: 12,
+    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    borderRadius: 12,
   },
   cardsContainer: {
     flexDirection: 'row',

@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { PieChart } from 'react-native-gifted-charts';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -53,12 +54,10 @@ export default function SearchScreen() {
   // Filters
   const [startDate, setStartDate] = useState(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [endDate, setEndDate] = useState(new Date());
-  const [showStartPicker, setShowStartPicker] = useState(false);
-  const [showEndPicker, setShowEndPicker] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSpentOns, setSelectedSpentOns] = useState<string[]>([]);
-  const [showCategoryFilter, setShowCategoryFilter] = useState(false);
-  const [showSpentOnFilter, setShowSpentOnFilter] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showSpentOnModal, setShowSpentOnModal] = useState(false);
 
   // Pagination
   const [page, setPage] = useState(0);
@@ -223,6 +222,18 @@ export default function SearchScreen() {
     );
   };
 
+  const handleStartDateChange = (days: number) => {
+    const newDate = new Date(startDate);
+    newDate.setDate(newDate.getDate() + days);
+    setStartDate(newDate);
+  };
+
+  const handleEndDateChange = (days: number) => {
+    const newDate = new Date(endDate);
+    newDate.setDate(newDate.getDate() + days);
+    setEndDate(newDate);
+  };
+
   const createPieData = () => {
     if (!results) return [];
     const byCategory: { [key: string]: number } = {};
@@ -261,117 +272,59 @@ export default function SearchScreen() {
         <View style={styles.filterSection}>
           <Text style={styles.sectionTitle}>Filters</Text>
 
-          {/* Date Range */}
-          <View style={styles.dateRow}>
-            <TouchableOpacity
-              style={styles.dateButton}
-              onPress={() => setShowStartPicker(true)}
-            >
-              <Ionicons name="calendar" size={18} color="#6366f1" />
-              <Text style={styles.dateText}>{startDate.toLocaleDateString()}</Text>
+          {/* Start Date */}
+          <Text style={styles.inputLabel}>Start Date</Text>
+          <View style={styles.datePickerRow}>
+            <TouchableOpacity style={styles.dateArrow} onPress={() => handleStartDateChange(-1)}>
+              <Ionicons name="chevron-back" size={24} color="#6366f1" />
             </TouchableOpacity>
-            <Text style={styles.dateToText}>to</Text>
-            <TouchableOpacity
-              style={styles.dateButton}
-              onPress={() => setShowEndPicker(true)}
-            >
-              <Ionicons name="calendar" size={18} color="#6366f1" />
-              <Text style={styles.dateText}>{endDate.toLocaleDateString()}</Text>
+            <View style={styles.dateDisplay}>
+              <Ionicons name="calendar" size={20} color="#6366f1" />
+              <Text style={styles.dateText}>{startDate.toLocaleDateString()}</Text>
+            </View>
+            <TouchableOpacity style={styles.dateArrow} onPress={() => handleStartDateChange(1)}>
+              <Ionicons name="chevron-forward" size={24} color="#6366f1" />
             </TouchableOpacity>
           </View>
 
-          {showStartPicker && (
-            <DateTimePicker
-              value={startDate}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(e, date) => {
-                setShowStartPicker(Platform.OS === 'ios');
-                if (date) setStartDate(date);
-              }}
-            />
-          )}
-          {showEndPicker && (
-            <DateTimePicker
-              value={endDate}
-              mode="date"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              onChange={(e, date) => {
-                setShowEndPicker(Platform.OS === 'ios');
-                if (date) setEndDate(date);
-              }}
-            />
-          )}
+          {/* End Date */}
+          <Text style={styles.inputLabel}>End Date</Text>
+          <View style={styles.datePickerRow}>
+            <TouchableOpacity style={styles.dateArrow} onPress={() => handleEndDateChange(-1)}>
+              <Ionicons name="chevron-back" size={24} color="#6366f1" />
+            </TouchableOpacity>
+            <View style={styles.dateDisplay}>
+              <Ionicons name="calendar" size={20} color="#6366f1" />
+              <Text style={styles.dateText}>{endDate.toLocaleDateString()}</Text>
+            </View>
+            <TouchableOpacity style={styles.dateArrow} onPress={() => handleEndDateChange(1)}>
+              <Ionicons name="chevron-forward" size={24} color="#6366f1" />
+            </TouchableOpacity>
+          </View>
 
           {/* Category Filter */}
+          <Text style={styles.inputLabel}>Categories</Text>
           <TouchableOpacity
-            style={styles.filterButton}
-            onPress={() => setShowCategoryFilter(!showCategoryFilter)}
+            style={styles.selectorButton}
+            onPress={() => setShowCategoryModal(true)}
           >
-            <Text style={styles.filterLabel}>Categories</Text>
-            <Text style={styles.filterValue}>
-              {selectedCategories.length === 0 ? 'All' : `${selectedCategories.length} selected`}
+            <Text style={selectedCategories.length > 0 ? styles.selectorText : styles.selectorPlaceholder}>
+              {selectedCategories.length === 0 ? 'All Categories' : `${selectedCategories.length} selected`}
             </Text>
-            <Ionicons name={showCategoryFilter ? 'chevron-up' : 'chevron-down'} size={20} color="#6b7280" />
+            <Ionicons name="chevron-down" size={20} color="#6b7280" />
           </TouchableOpacity>
-          {showCategoryFilter && (
-            <View style={styles.filterOptions}>
-              {categories.map(cat => (
-                <TouchableOpacity
-                  key={cat.category_id}
-                  style={[
-                    styles.filterChip,
-                    selectedCategories.includes(cat.name) && styles.filterChipActive,
-                  ]}
-                  onPress={() => toggleCategory(cat.name)}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      selectedCategories.includes(cat.name) && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
 
           {/* Spent On Filter */}
+          <Text style={styles.inputLabel}>Vendors</Text>
           <TouchableOpacity
-            style={styles.filterButton}
-            onPress={() => setShowSpentOnFilter(!showSpentOnFilter)}
+            style={styles.selectorButton}
+            onPress={() => setShowSpentOnModal(true)}
           >
-            <Text style={styles.filterLabel}>Vendors</Text>
-            <Text style={styles.filterValue}>
-              {selectedSpentOns.length === 0 ? 'All' : `${selectedSpentOns.length} selected`}
+            <Text style={selectedSpentOns.length > 0 ? styles.selectorText : styles.selectorPlaceholder}>
+              {selectedSpentOns.length === 0 ? 'All Vendors' : `${selectedSpentOns.length} selected`}
             </Text>
-            <Ionicons name={showSpentOnFilter ? 'chevron-up' : 'chevron-down'} size={20} color="#6b7280" />
+            <Ionicons name="chevron-down" size={20} color="#6b7280" />
           </TouchableOpacity>
-          {showSpentOnFilter && (
-            <View style={styles.filterOptions}>
-              {spentOns.map(sp => (
-                <TouchableOpacity
-                  key={sp.spenton_id}
-                  style={[
-                    styles.filterChip,
-                    selectedSpentOns.includes(sp.name) && styles.filterChipActive,
-                  ]}
-                  onPress={() => toggleSpentOn(sp.name)}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      selectedSpentOns.includes(sp.name) && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {sp.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
 
           {/* Search Button */}
           <TouchableOpacity
@@ -498,6 +451,106 @@ export default function SearchScreen() {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Category Filter Modal */}
+      <Modal visible={showCategoryModal} transparent animationType="slide">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowCategoryModal(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Categories</Text>
+              <TouchableOpacity onPress={() => setShowCategoryModal(false)}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.clearButton}
+              onPress={() => setSelectedCategories([])}
+            >
+              <Text style={styles.clearButtonText}>Clear All</Text>
+            </TouchableOpacity>
+            <ScrollView style={styles.modalList}>
+              {categories.map((cat) => (
+                <TouchableOpacity
+                  key={cat.category_id}
+                  style={[
+                    styles.modalItem,
+                    selectedCategories.includes(cat.name) && styles.modalItemSelected,
+                  ]}
+                  onPress={() => toggleCategory(cat.name)}
+                >
+                  <Text style={[
+                    styles.modalItemText,
+                    selectedCategories.includes(cat.name) && styles.modalItemTextSelected,
+                  ]}>
+                    {cat.name}
+                  </Text>
+                  {selectedCategories.includes(cat.name) && (
+                    <Ionicons name="checkmark" size={20} color="#6366f1" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.modalDoneButton}
+              onPress={() => setShowCategoryModal(false)}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Spent On Filter Modal */}
+      <Modal visible={showSpentOnModal} transparent animationType="slide">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowSpentOnModal(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Vendors</Text>
+              <TouchableOpacity onPress={() => setShowSpentOnModal(false)}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              style={styles.clearButton}
+              onPress={() => setSelectedSpentOns([])}
+            >
+              <Text style={styles.clearButtonText}>Clear All</Text>
+            </TouchableOpacity>
+            <ScrollView style={styles.modalList}>
+              {spentOns.length === 0 ? (
+                <Text style={styles.modalEmptyText}>No vendors available</Text>
+              ) : (
+                spentOns.map((sp) => (
+                  <TouchableOpacity
+                    key={sp.spenton_id}
+                    style={[
+                      styles.modalItem,
+                      selectedSpentOns.includes(sp.name) && styles.modalItemSelected,
+                    ]}
+                    onPress={() => toggleSpentOn(sp.name)}
+                  >
+                    <Text style={[
+                      styles.modalItemText,
+                      selectedSpentOns.includes(sp.name) && styles.modalItemTextSelected,
+                    ]}>
+                      {sp.name}
+                    </Text>
+                    {selectedSpentOns.includes(sp.name) && (
+                      <Ionicons name="checkmark" size={20} color="#6366f1" />
+                    )}
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.modalDoneButton}
+              onPress={() => setShowSpentOnModal(false)}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -532,16 +585,27 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginBottom: 16,
   },
-  dateRow: {
+  inputLabel: {
+    color: '#9ca3af',
+    fontSize: 14,
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  datePickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
+    gap: 8,
   },
-  dateButton: {
+  dateArrow: {
+    padding: 12,
+    backgroundColor: '#1a1a1a',
+    borderRadius: 10,
+  },
+  dateDisplay: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     backgroundColor: '#1a1a1a',
     padding: 14,
@@ -553,54 +617,23 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
   },
-  dateToText: {
-    color: '#6b7280',
-    fontSize: 14,
-  },
-  filterButton: {
+  selectorButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: '#1a1a1a',
-    padding: 14,
     borderRadius: 10,
-    marginBottom: 8,
+    padding: 14,
     borderWidth: 1,
     borderColor: '#2a2a2a',
   },
-  filterLabel: {
-    flex: 1,
-    color: '#9ca3af',
-    fontSize: 14,
-  },
-  filterValue: {
+  selectorText: {
     color: '#fff',
     fontSize: 14,
-    marginRight: 8,
   },
-  filterOptions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    padding: 12,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#2a2a2a',
-    borderRadius: 20,
-  },
-  filterChipActive: {
-    backgroundColor: '#6366f1',
-  },
-  filterChipText: {
-    color: '#9ca3af',
-    fontSize: 13,
-  },
-  filterChipTextActive: {
-    color: '#fff',
+  selectorPlaceholder: {
+    color: '#6b7280',
+    fontSize: 14,
   },
   searchButton: {
     flexDirection: 'row',
@@ -610,7 +643,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#6366f1',
     padding: 16,
     borderRadius: 12,
-    marginTop: 8,
+    marginTop: 20,
   },
   searchButtonText: {
     color: '#fff',
@@ -745,5 +778,79 @@ const styles = StyleSheet.create({
   pageText: {
     color: '#fff',
     fontSize: 14,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#1a1a1a',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '70%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '600',
+  },
+  clearButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 12,
+  },
+  clearButtonText: {
+    color: '#6366f1',
+    fontSize: 14,
+  },
+  modalList: {
+    maxHeight: 300,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderRadius: 10,
+    marginBottom: 8,
+    backgroundColor: '#2a2a2a',
+  },
+  modalItemSelected: {
+    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+    borderWidth: 1,
+    borderColor: '#6366f1',
+  },
+  modalItemText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  modalItemTextSelected: {
+    color: '#6366f1',
+    fontWeight: '600',
+  },
+  modalEmptyText: {
+    color: '#6b7280',
+    fontSize: 14,
+    textAlign: 'center',
+    padding: 20,
+  },
+  modalDoneButton: {
+    backgroundColor: '#6366f1',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  modalDoneText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
