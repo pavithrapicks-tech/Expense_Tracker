@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { PieChart } from 'react-native-gifted-charts';
 import { apiGet, apiDelete, apiPut } from '../../utils/api';
 import CalendarPicker from '../../components/CalendarPicker';
@@ -130,6 +131,25 @@ export default function ReportsScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Reload categories and vendors when tab comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      const refreshData = async () => {
+        try {
+          const [categoriesData, spentOnData] = await Promise.all([
+            apiGet('/categories'),
+            apiGet('/spenton'),
+          ]);
+          setCategories(categoriesData || []);
+          setSpentOns(spentOnData || []);
+        } catch (error) {
+          console.error('Error refreshing data:', error);
+        }
+      };
+      refreshData();
+    }, [])
+  );
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);

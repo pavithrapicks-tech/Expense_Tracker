@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { apiGet, apiPost } from '../../utils/api';
@@ -75,6 +76,13 @@ export default function AddExpenseScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Reload data when tab comes into focus (to reflect changes from Settings)
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
 
   const handleSubmit = async () => {
     if (!amount || parseFloat(amount) <= 0) {

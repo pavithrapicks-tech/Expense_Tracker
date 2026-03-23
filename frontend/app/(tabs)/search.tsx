@@ -9,9 +9,11 @@ import {
   Platform,
   Modal,
   Pressable,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { PieChart } from 'react-native-gifted-charts';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -85,6 +87,25 @@ export default function SearchScreen() {
     loadData();
   }, [loadData]);
 
+  // Reload categories and vendors when tab comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      const refreshData = async () => {
+        try {
+          const [categoriesData, spentOnData] = await Promise.all([
+            apiGet('/categories'),
+            apiGet('/spenton'),
+          ]);
+          setCategories(categoriesData || []);
+          setSpentOns(spentOnData || []);
+        } catch (error) {
+          console.error('Error refreshing data:', error);
+        }
+      };
+      refreshData();
+    }, [])
+  );
+
   const handleSearch = async () => {
     try {
       setSearching(true);
@@ -108,7 +129,10 @@ export default function SearchScreen() {
   };
 
   const handleExportXLSX = async () => {
-    if (!results || results.length === 0) return;
+    if (!results || results.length === 0) {
+      Alert.alert('No Data', 'Please perform a search first to export data.');
+      return;
+    }
 
     try {
       const data = results.map((exp, index) => {
@@ -130,17 +154,27 @@ export default function SearchScreen() {
       const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
 
       const fileName = `expenses_${new Date().toISOString().split('T')[0]}.xlsx`;
-      const fileUri = FileSystem.documentDirectory + fileName;
+      const fileUri = `${FileSystem.documentDirectory}${fileName}`;
+      
       await FileSystem.writeAsStringAsync(fileUri, wbout, {
         encoding: FileSystem.EncodingType.Base64,
       });
 
-      await Sharing.shareAsync(fileUri, {
-        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        dialogTitle: 'Export Expenses',
-      });
+      // Check if sharing is available
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          dialogTitle: 'Export Expenses',
+          UTI: 'com.microsoft.excel.xlsx',
+        });
+        Alert.alert('Success', 'Expense data exported successfully!');
+      } else {
+        Alert.alert('Export Complete', `File saved to: ${fileName}`);
+      }
     } catch (error) {
       console.error('Export error:', error);
+      Alert.alert('Export Failed', 'Unable to export data. Please try again.');
     }
   };
 
