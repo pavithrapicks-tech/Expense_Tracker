@@ -21,15 +21,6 @@ import { apiGet, apiPost } from '../../utils/api';
 import * as XLSX from 'xlsx';
 import CalendarPicker from '../../components/CalendarPicker';
 
-interface Expense {
-  expense_id: string;
-  date: string;
-  amount: number;
-  category: string;
-  spent_on: string;
-  notes?: string;
-}
-
 interface Category {
   category_id: string;
   name: string;
@@ -42,7 +33,6 @@ interface SpentOn {
 
 export default function AddExpenseScreen() {
   const [todayTotal, setTodayTotal] = useState(0);
-  const [recentExpenses, setRecentExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [spentOns, setSpentOns] = useState<SpentOn[]>([]);
   const [currencySymbol, setCurrencySymbol] = useState('$');
@@ -65,15 +55,13 @@ export default function AddExpenseScreen() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [todayData, recentData, categoriesData, spentOnData, settingsData] = await Promise.all([
+      const [todayData, categoriesData, spentOnData, settingsData] = await Promise.all([
         apiGet('/expenses/today-total'),
-        apiGet('/expenses/recent?limit=5'),
         apiGet('/categories'),
         apiGet('/spenton'),
         apiGet('/settings'),
       ]);
       setTodayTotal(todayData.total || 0);
-      setRecentExpenses(recentData || []);
       setCategories(categoriesData || []);
       setSpentOns(spentOnData || []);
       setCurrencySymbol(settingsData.currency_symbol || '$');
@@ -206,11 +194,6 @@ export default function AddExpenseScreen() {
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString();
-  };
-
   // Date picker handler
   const handleDateChange = (newDate: Date) => {
     setDate(newDate);
@@ -241,26 +224,6 @@ export default function AddExpenseScreen() {
             <Text style={styles.totalAmount}>
               {currencySymbol}{todayTotal.toFixed(2)}
             </Text>
-          </View>
-
-          {/* Recent Activity */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Recent Activity</Text>
-            {recentExpenses.length === 0 ? (
-              <Text style={styles.emptyText}>No recent expenses</Text>
-            ) : (
-              recentExpenses.map((expense) => (
-                <View key={expense.expense_id} style={styles.recentItem}>
-                  <View style={styles.recentInfo}>
-                    <Text style={styles.recentCategory}>{expense.category}</Text>
-                    <Text style={styles.recentDate}>{formatDate(expense.date)}</Text>
-                  </View>
-                  <Text style={styles.recentAmount}>
-                    {currencySymbol}{expense.amount.toFixed(2)}
-                  </Text>
-                </View>
-              ))
-            )}
           </View>
 
           {/* Expense Form */}
