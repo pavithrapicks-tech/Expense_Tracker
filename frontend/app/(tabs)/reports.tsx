@@ -65,6 +65,10 @@ export default function ReportsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(0);
   const pageSize = 10;
+  
+  // Month/Year selector
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [showAllTime, setShowAllTime] = useState(false);
 
   // Delete modal
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -86,9 +90,26 @@ export default function ReportsScreen() {
   const loadData = useCallback(async (showLoader = true) => {
     try {
       if (showLoader) setLoading(true);
+      
+      // Calculate month range
+      let statsUrl = '/expenses/stats';
+      let expensesUrl = '/expenses';
+      
+      if (!showAllTime) {
+        const year = selectedDate.getFullYear();
+        const month = selectedDate.getMonth();
+        const startDate = new Date(year, month, 1);
+        const endDate = new Date(year, month + 1, 0, 23, 59, 59);
+        
+        statsUrl = `/expenses/stats?start_date=${startDate.toISOString()}&end_date=${endDate.toISOString()}`;
+        expensesUrl = `/expenses?start_date=${startDate.toISOString()}&end_date=${endDate.toISOString()}`;
+      } else {
+        statsUrl = '/expenses/stats?all_time=true';
+      }
+      
       const [statsData, expensesData, settingsData, categoriesData, spentOnData] = await Promise.all([
-        apiGet('/expenses/stats?all_time=true'),
-        apiGet('/expenses'),
+        apiGet(statsUrl),
+        apiGet(expensesUrl),
         apiGet('/settings'),
         apiGet('/categories'),
         apiGet('/spenton'),
@@ -104,7 +125,7 @@ export default function ReportsScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedDate, showAllTime]);
 
   useEffect(() => {
     loadData();
@@ -114,6 +135,27 @@ export default function ReportsScreen() {
     setRefreshing(true);
     loadData(false);
   }, [loadData]);
+  
+  const handlePrevMonth = () => {
+    const newDate = new Date(selectedDate);
+    newDate.setMonth(newDate.getMonth() - 1);
+    setSelectedDate(newDate);
+  };
+  
+  const handleNextMonth = () => {
+    const newDate = new Date(selectedDate);
+    newDate.setMonth(newDate.getMonth() + 1);
+    setSelectedDate(newDate);
+  };
+  
+  const toggleAllTime = () => {
+    setShowAllTime(!showAllTime);
+  };
+  
+  const formatMonthYear = () => {
+    if (showAllTime) return 'All Time';
+    return selectedDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  };
 
   const handleDeletePress = (expense: Expense) => {
     setSelectedExpense(expense);
@@ -206,8 +248,8 @@ export default function ReportsScreen() {
   const paginatedExpenses = expenses.slice(page * pageSize, (page + 1) * pageSize);
   const totalPages = Math.ceil(expenses.length / pageSize);
 
-  // Calculate all-time total
-  const allTimeTotal = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+  // Calculate total from filtered expenses
+  const totalAmount = expenses.reduce((sum, exp) => sum + exp.amount, 0);
 
   if (loading) {
     return (
@@ -236,10 +278,40 @@ export default function ReportsScreen() {
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.header}>Reports</Text>
-            <Text style={styles.subHeader}>All Time</Text>
+            <Text style={styles.subHeader}>{formatMonthYear()}</Text>
           </View>
           <TouchableOpacity style={styles.refreshButton} onPress={handleRefresh}>
             <Ionicons name="refresh" size={24} color="#6366f1" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Month/Year Navigation */}
+        <View style={styles.monthSelector}>
+          <TouchableOpacity 
+            style={styles.monthArrow} 
+            onPress={handlePrevMonth}
+            disabled={showAllTime}
+          >
+            <Ionicons name="chevron-back" size={24} color={showAllTime ? '#6b7280' : '#6366f1'} />
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.allTimeToggle} onPress={toggleAllTime}>
+            <Ionicons 
+              name={showAllTime ? "infinite" : "calendar"} 
+              size={20} 
+              color="#6366f1" 
+            />
+            <Text style={styles.allTimeText}>
+              {showAllTime ? 'All Time' : formatMonthYear()}
+            </Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={styles.monthArrow} 
+            onPress={handleNextMonth}
+            disabled={showAllTime}
+          >
+            <Ionicons name="chevron-forward" size={24} color={showAllTime ? '#6b7280' : '#6366f1'} />
           </TouchableOpacity>
         </View>
 
@@ -248,7 +320,7 @@ export default function ReportsScreen() {
           <View style={styles.card}>
             <Text style={styles.cardLabel}>Total Spent</Text>
             <Text style={styles.cardValue}>
-              {currencySymbol}{allTimeTotal.toFixed(2)}
+              {currencySymbol}{totalAmount.toFixed(2)}
             </Text>
           </View>
           <View style={styles.card}>
@@ -281,7 +353,7 @@ export default function ReportsScreen() {
                 innerCircleColor="#0f0f0f"
                 centerLabelComponent={() => (
                   <Text style={styles.chartCenterText}>
-                    {currencySymbol}{allTimeTotal.toFixed(0)}
+                    {currencySymbol}{totalAmount.toFixed(0)}
                   </Text>
                 )}
               />
@@ -325,7 +397,9 @@ export default function ReportsScreen() {
 
         {/* Expense Table */}
         <View style={styles.tableSection}>
-          <Text style={styles.chartTitle}>All Expenses</Text>
+          <Text style={styles.chartTitle}>
+            {showAllTime ? 'All Expenses' : `${formatMonthYear()} Expenses`}
+          </Text>
           
           {expenses.length === 0 ? (
             <Text style={styles.emptyText}>No expenses recorded</Text>
@@ -664,6 +738,37 @@ const styles = StyleSheet.create({
     padding: 12,
     backgroundColor: 'rgba(99, 102, 241, 0.15)',
     borderRadius: 12,
+  },
+  monthSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1a1a1a',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 24,
+    gap: 16,
+  },
+  monthArrow: {
+    padding: 8,
+    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    borderRadius: 10,
+  },
+  allTimeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#6366f1',
+  },
+  allTimeText: {
+    color: '#6366f1',
+    fontSize: 16,
+    fontWeight: '600',
   },
   cardsContainer: {
     flexDirection: 'row',
